@@ -1,0 +1,617 @@
+{% extends "base.html" %}
+{% block title %}Chẩn đoán & Demo - AI Medical{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/select2.min.css') }}">
+{% endblock %}
+
+{% block page_css %}
+<style>
+    .stat-card-new {
+        background: var(--bg-card);
+        border-radius: 18px; padding: 20px 22px; border: 1px solid var(--border-color);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04); transition: all 0.25s ease;
+        position: relative; overflow: hidden; height: 100%; display: flex; align-items: center; text-decoration: none;
+    }
+    .stat-card-new:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.08); border-color: var(--primary); }
+    .icon-box-new { width: 54px; height: 54px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-right: 16px; flex-shrink: 0; }
+    .card-blue .icon-box-new { background-color: #eef2ff; color: #4361ee; }
+    .card-green .icon-box-new { background-color: #ecfdf5; color: #10b981; }
+    .card-orange .icon-box-new { background-color: #fff7ed; color: #ea580c; }
+    .card-red .icon-box-new { background-color: #fef2f2; color: #dc2626; }
+    .text-value { font-size: 1.75rem; font-weight: 800; line-height: 1.15; color: var(--text-main); }
+    .text-label { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+
+    .autocomplete-wrapper { position: relative; }
+    .custom-dropdown-list, .suggestions-box {
+        position: absolute; top: 100%; left: 0; right: 0; z-index: 999;
+        background: white; border: 1px solid #e5e7eb; border-radius: 0 0 12px 12px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.12); max-height: 230px; overflow-y: auto; display: none;
+    }
+    .dropdown-item, .suggestion-item { padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #f3f4f6; font-size: 0.9rem; }
+    .dropdown-item:hover, .dropdown-item.active-item, .suggestion-item:hover { background-color: #eef2ff; color: var(--primary); font-weight: 600; }
+
+    .form-label { font-size: 0.85rem; font-weight: 700; color: #4b5563; margin-bottom: 6px; }
+    .form-control, .form-select { border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 14px; font-weight: 600; }
+    .upload-area {
+        border: 2px dashed #cbd5e1; border-radius: 16px; padding: 22px; text-align: center;
+        background-color: #f8fafc; cursor: pointer; transition: 0.25s;
+    }
+    .upload-area:hover { border-color: var(--primary); background-color: #eff6ff; }
+    .btn-primary-soft { background: linear-gradient(135deg, #2563eb, #0d6efd); border: none; border-radius: 50px; padding: 12px 26px; font-weight: 800; color: white; width: 100%; transition: 0.25s; }
+    .btn-primary-soft:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(13, 110, 253, 0.3); color: white; }
+
+    .chip-checkbox { display: none; }
+    .chip-label {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 5px 12px; border-radius: 50px; font-size: 0.8rem; font-weight: 700;
+        border: 1px solid #cbd5e1; background: #fff; color: #475569; cursor: pointer; transition: 0.2s; user-select: none;
+    }
+    .chip-checkbox:checked + .chip-label {
+        background: #fee2e2; border-color: #ef4444; color: #b91c1c;
+    }
+
+    .demo-strip {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+        color: white; border-radius: 18px; padding: 18px 22px; margin-bottom: 24px;
+    }
+    .demo-case-btn {
+        background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
+        color: #fff; border-radius: 12px; padding: 8px 14px; font-size: 0.82rem; font-weight: 700;
+        transition: 0.2s; text-align: left;
+    }
+    .demo-case-btn:hover { background: rgba(255,255,255,0.24); color: #fff; transform: translateY(-2px); }
+
+    .result-film-card {
+        border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden;
+        background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.04); margin-bottom: 18px;
+    }
+    .result-thumb-lg { width: 100%; max-height: 280px; object-fit: contain; background: #0b0f19; cursor: pointer; }
+    .file-item { background: #eef2ff; padding: 6px 12px; border-radius: 8px; margin-top: 6px; font-size: 0.82rem; font-weight: 700; color: #1e40af; text-align: left; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1 text-dark">Bảng điều khiển Chẩn đoán X-Quang Ngực</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+            <span><i class="fas fa-microchip text-primary me-1"></i><strong>{{ hw_status.device }}</strong></span>
+            <span>•</span>
+            <span class="badge bg-{{ 'success' if hw_status.fp16_enabled else 'secondary' }}">{{ 'CUDA FP16 Tensor Cores' if hw_status.fp16_enabled else 'CPU Mode' }}</span>
+            <span class="badge bg-light text-dark border">Phiên bản: {{ hw_status.model_version }}</span>
+            <span class="badge bg-light text-dark border">{{ today_date }}</span>
+        </div>
+    </div>
+    <div class="disclaimer-banner">
+        <i class="fas fa-info-circle me-1"></i> AI chỉ hỗ trợ sàng lọc & giải thích vùng tổn thương, không thay thế chẩn đoán bác sĩ chuyên khoa.
+    </div>
+</div>
+
+<!-- 4 Thẻ thống kê -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+        <a href="{{ url_for('patients_list') }}" class="stat-card-new card-blue">
+            <div class="icon-box-new"><i class="fas fa-users"></i></div>
+            <div><div class="text-value">{{ total_cases }}</div><div class="text-label">Tổng bệnh nhân</div></div>
+        </a>
+    </div>
+    <div class="col-md-3 col-6">
+        <a href="{{ url_for('patients_list', filter='urgent') }}" class="stat-card-new card-red">
+            <div class="icon-box-new"><i class="fas fa-ambulance"></i></div>
+            <div><div class="text-value">{{ urgent_count }}</div><div class="text-label">Khẩn cấp (Mức 3)</div></div>
+        </a>
+    </div>
+    <div class="col-md-3 col-6">
+        <a href="{{ url_for('patients_list', filter='warning') }}" class="stat-card-new card-orange">
+            <div class="icon-box-new"><i class="fas fa-exclamation-triangle"></i></div>
+            <div><div class="text-value">{{ warning_count }}</div><div class="text-label">Cần theo dõi</div></div>
+        </a>
+    </div>
+    <div class="col-md-3 col-6">
+        <a href="{{ url_for('analytics') }}" class="stat-card-new {{ 'card-green' if model_status else 'card-red' }}">
+            <div class="icon-box-new"><i class="fas fa-brain"></i></div>
+            <div>
+                <div class="text-value">{{ hw_status.loaded_models|length }}/3</div>
+                <div class="text-label">{{ 'Ensemble Sẵn sàng' if model_status else 'Model Offline' }}</div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- Chế độ Demo Hội trường 1-Click Offline -->
+{% if demo_cases %}
+<div class="demo-strip shadow-sm">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+        <div>
+            <span class="badge bg-warning text-dark fw-bold me-2"><i class="fas fa-bolt me-1"></i>DEMO HỘI TRƯỜNG OFFLINE</span>
+            <span class="fw-bold">Chạy nhanh ca lâm sàng VinDr-CXR thật bằng 1 cú click (RT-DETR-L + YOLOv8m + YOLO11m + PSPNet CTR)</span>
+        </div>
+        <small class="text-info opacity-75">Không cần nhập tay • Chạy 100% trên RTX A1000</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        {% for dc in demo_cases %}
+        <button type="button" class="demo-case-btn" onclick="runDemoCase('{{ dc.id }}', '{{ dc.title }}')">
+            <i class="fas fa-play-circle text-warning me-1"></i> {{ dc.title }}
+        </button>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Thanh tiến độ GPU Async (ẩn mặc định) -->
+<div id="asyncProgressCard" class="soft-card mb-4 border-primary d-none">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="fw-bold text-primary"><i class="fas fa-cog fa-spin me-2"></i><span id="asyncProgressText">Đang đưa vào hàng đợi GPU...</span></div>
+        <span class="badge bg-primary" id="asyncProgressPct">0%</span>
+    </div>
+    <div class="progress" style="height: 12px; border-radius: 10px;">
+        <div id="asyncProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 5%"></div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Cột trái: Hồ sơ & Upload -->
+    <div class="col-lg-5">
+        <div class="soft-card position-relative">
+            {% if not model_status %}
+            <div class="position-absolute top-0 start-0 w-100 h-100 bg-white bg-opacity-75 d-flex align-items-center justify-content-center" style="z-index:10; border-radius:var(--card-radius);">
+                <div class="text-center p-4">
+                    <i class="fas fa-server fa-3x text-danger mb-2"></i>
+                    <h5 class="fw-bold text-danger">Model chưa được nạp</h5>
+                    <p class="small text-muted mb-0">Kiểm tra thư mục model/best1..3.pt</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                <h5 class="fw-bold m-0"><i class="fas fa-user-plus text-primary me-2"></i>Tiếp nhận & Phân tích Phim</h5>
+                <select name="mode_select" id="modeSelect" form="uploadForm" class="form-select form-select-sm w-auto fw-bold text-primary">
+                    <option value="deep" {% if settings.ai_deep_analysis %}selected{% endif %}>Chuyên sâu (3 Models WBF)</option>
+                    <option value="fast" {% if not settings.ai_deep_analysis %}selected{% endif %}>Nhanh (YOLOv8m FP16)</option>
+                </select>
+            </div>
+
+            <form id="uploadForm" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <fieldset {% if not model_status %}disabled{% endif %}>
+                    <div class="mb-2">
+                        <label class="form-label">Mã bệnh nhân (để trống tự cấp)</label>
+                        <div class="input-group">
+                            <input type="text" name="patient_id" id="pId" class="form-control" placeholder="Nhập mã tìm hồ sơ cũ..." autocomplete="off">
+                            <button class="btn btn-outline-primary" type="button" onclick="searchById()"><i class="fas fa-search"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="mb-2 position-relative">
+                        <label class="form-label">Họ và tên <span class="text-danger">*</span></label>
+                        <input type="text" name="name" id="pName" class="form-control" placeholder="Ví dụ: Nguyễn Văn A" autocomplete="off" oninput="suggestNames()">
+                        <div id="nameSuggestions" class="suggestions-box"></div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-7">
+                            <label class="form-label">Ngày sinh <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-1">
+                                <input type="text" name="dob_d" id="dob_d" class="form-control text-center px-1" placeholder="DD" maxlength="2" inputmode="numeric" onkeydown="saveOldValue(this)" oninput="blockInvalid(this, 'd')">
+                                <input type="text" name="dob_m" id="dob_m" class="form-control text-center px-1" placeholder="MM" maxlength="2" inputmode="numeric" onkeydown="saveOldValue(this)" oninput="blockInvalid(this, 'm')">
+                                <input type="text" name="dob_y" id="dob_y" class="form-control text-center px-1" placeholder="YYYY" maxlength="4" inputmode="numeric" onkeydown="saveOldValue(this)" oninput="blockInvalid(this, 'y')">
+                            </div>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label">Giới tính</label>
+                            <select name="gender" id="pGender" class="form-select">
+                                <option value="Nam">Nam</option>
+                                <option value="Nữ">Nữ</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-2 p-2 bg-light rounded-3 border">
+                        <label class="form-label mb-1">Địa chỉ liên hệ <span class="text-danger">*</span></label>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <div class="autocomplete-wrapper">
+                                    <input type="text" class="form-control form-control-sm" id="province" placeholder="Tỉnh/Thành phố" autocomplete="off">
+                                    <div id="provinceList" class="custom-dropdown-list"></div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="autocomplete-wrapper">
+                                    <input type="text" class="form-control form-control-sm" id="ward" placeholder="Phường/Xã" autocomplete="off" disabled>
+                                    <div id="wardList" class="custom-dropdown-list"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <input type="text" class="form-control form-control-sm" id="house_address" placeholder="Số nhà, đường, thôn...">
+                        <input type="hidden" name="address" id="pAddress">
+                    </div>
+
+                    <!-- Symptom Chips kết hợp Triage đa phương thức -->
+                    <div class="mb-2">
+                        <label class="form-label">Triệu chứng lâm sàng nổi bật (Hỗ trợ Triage)</label>
+                        <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for chip in symptom_chips %}
+                            <div>
+                                <input type="checkbox" class="chip-checkbox" name="symptom_chips" id="chip_{{ chip.id }}" value="{{ chip.id }}">
+                                <label class="chip-label" for="chip_{{ chip.id }}"><i class="fas fa-plus-circle small"></i> {{ chip.label }}</label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <textarea name="symptoms" id="pSymptoms" class="form-control form-control-sm" rows="2" placeholder="Ghi chú lâm sàng bổ sung..."></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Phim X-Quang Ngực (DICOM / PNG / JPG) <span class="text-danger">*</span></label>
+                        <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                            <i class="fas fa-x-ray text-primary fa-2x mb-2"></i>
+                            <div class="fw-bold text-dark small">Chọn tối đa 5 phim (.dcm, .dicom, .png, .jpg)</div>
+                            <div class="text-muted" style="font-size:0.75rem;">Tự động chuẩn hóa CLAHE + VOI LUT + MONOCHROME1 + Input QC</div>
+                            <input type="file" name="file" id="fileInput" class="d-none" multiple accept=".dcm,.dicom,.png,.jpg,.jpeg,.bmp,.tif,.tiff" onchange="handleFileSelect(this)">
+                            <div id="fileList"></div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnSubmitAnalyze" onclick="validateAndSubmitAsync()" class="btn btn-primary-soft">
+                        <i class="fas fa-microscope me-2"></i> Lưu hồ sơ & Phân tích AI (GPU)
+                    </button>
+                </fieldset>
+            </form>
+        </div>
+    </div>
+
+    <!-- Cột phải: Kết quả Chẩn đoán hợp nhất + XAI + Medical Viewer -->
+    <div class="col-lg-7">
+        <div class="soft-card h-100">
+            <div class="d-flex flex-wrap align-items-center justify-content-between border-bottom pb-3 mb-3 gap-2">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-notes-medical text-success fs-4 me-2"></i>
+                    <h5 class="fw-bold m-0">Kết quả Chẩn đoán Hợp nhất</h5>
+                </div>
+                {% if patient and latest_visit %}
+                    {% set tmeta = triage_labels.get(latest_visit.triage_level or 0, triage_labels[0]) %}
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge bg-{{ tmeta.badge }} px-3 py-2 rounded-pill">{{ tmeta.label }} ({{ latest_visit.triage_score|round(0)|int }}đ)</span>
+                        <a href="{{ url_for('print_visit', visit_id=latest_visit.id) }}" target="_blank" class="btn btn-sm btn-outline-dark rounded-pill fw-bold">
+                            <i class="fas fa-print me-1"></i>In A4
+                        </a>
+                        <a href="{{ url_for('patient_detail', patient_id=patient.id) }}" class="btn btn-sm btn-outline-primary rounded-pill fw-bold">
+                            <i class="fas fa-folder-open me-1"></i>Hồ sơ
+                        </a>
+                    </div>
+                {% else %}
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3 py-2">Sẵn sàng phân tích</span>
+                {% endif %}
+            </div>
+
+            {% if patient and results %}
+                <div class="p-3 bg-light rounded-4 border mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <span class="badge bg-white text-dark border font-monospace me-2">ID: {{ patient.unique_id }}</span>
+                            <span class="fw-bold fs-5">{{ patient.name }}</span>
+                            <span class="text-muted small ms-2">{{ patient.dob }} ({{ patient.age }} tuổi) • {{ patient.gender }}</span>
+                        </div>
+                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">{{ results|length }} phim đã phân tích</span>
+                    </div>
+                    {% if latest_visit.clinical_summary %}
+                        <div class="small text-dark mt-2"><i class="fas fa-stethoscope text-primary me-1"></i><strong>Lý do Triage:</strong> {{ latest_visit.clinical_summary }}</div>
+                    {% endif %}
+                </div>
+
+                {% for res in results %}
+                <div class="result-film-card">
+                    <div class="row g-0">
+                        <div class="col-md-5 bg-dark d-flex align-items-center justify-content-center position-relative">
+                            <img src="{{ media_url(res.result_path) }}" class="result-thumb-lg" alt="{{ res.image_name }}" onclick="openMedicalViewer({{ res.id }})">
+                            <button type="button" class="btn btn-sm btn-info fw-bold position-absolute bottom-0 end-0 m-2 shadow" onclick="openMedicalViewer({{ res.id }})">
+                                <i class="fas fa-expand-arrows-alt me-1"></i>Viewer & XAI
+                            </button>
+                        </div>
+                        <div class="col-md-7 p-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="badge bg-light text-dark border text-truncate" style="max-width:220px;" title="{{ res.image_name }}">{{ res.image_name }}</span>
+                                <div class="d-flex gap-1">
+                                    <span class="badge bg-{{ 'danger' if res.uncertainty_level == 'High' else ('warning text-dark' if res.uncertainty_level == 'Medium' else 'success') }}">
+                                        Bất định: {{ res.uncertainty_level }}
+                                    </span>
+                                    <span class="badge bg-dark">{{ res.latency_ms|round(0)|int }}ms</span>
+                                </div>
+                            </div>
+
+                            <h6 class="fw-bold mb-2 {{ 'text-danger' if res.max_severity >= 3 else ('text-warning' if res.max_severity == 2 else ('text-primary' if res.max_severity == 1 else 'text-success')) }}">
+                                {{ res.ai_result }}
+                            </h6>
+
+                            {% if res.ctr_ratio %}
+                                <div class="small fw-bold mb-2 {{ 'text-danger' if res.ctr_meta.get('is_cardiomegaly') else 'text-success' }}">
+                                    <i class="fas fa-heartbeat me-1"></i>{{ res.ctr_meta.get('interpretation', 'CTR = ' ~ res.ctr_ratio) }}
+                                </div>
+                            {% endif %}
+
+                            {% if res.qc_messages %}
+                                <div class="alert alert-warning py-1 px-2 small mb-2">
+                                    <i class="fas fa-exclamation-circle me-1"></i><strong>QC:</strong> {{ res.qc_messages|join(' | ') }}
+                                </div>
+                            {% endif %}
+
+                            {% if res.findings %}
+                                <div class="mb-2">
+                                    {% for f in res.findings %}
+                                    <div class="d-flex justify-content-between align-items-center border-bottom py-1 small">
+                                        <div>
+                                            <span class="badge bg-{{ 'danger' if f.severity >= 3 else ('warning text-dark' if f.severity == 2 else 'info text-dark') }} me-1">M{{ f.severity }}</span>
+                                            <strong>{{ f.class_name_vi or f.class_name }}</strong>
+                                            <span class="text-muted">({{ f.anatomical_region }})</span>
+                                        </div>
+                                        <span class="fw-bold text-nowrap ms-2">{{ (f.confidence * 100)|round(0)|int }}% • {{ f.consensus_count }}/{{ f.total_models }}</span>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="small text-success mb-2"><i class="fas fa-shield-alt me-1"></i>Không ghi nhận bất thường trên ngưỡng sàng lọc.</div>
+                            {% endif %}
+
+                            <div class="d-flex gap-2 mt-2">
+                                <button type="button" class="btn btn-sm btn-primary rounded-pill fw-bold" onclick="openMedicalViewer({{ res.id }})">
+                                    <i class="fas fa-fire me-1"></i>Mở Viewer, XAI & Phản hồi BS
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center opacity-75 py-5">
+                    <div class="bg-light rounded-circle p-4 d-inline-block mb-3"><i class="fas fa-lungs fa-4x text-primary opacity-50"></i></div>
+                    <h6 class="fw-bold text-dark">Chưa có phim nào được phân tích</h6>
+                    <p class="small text-muted mb-0">Tải phim X-quang ở cột trái hoặc bấm chọn 1 ca ở thanh <strong>Demo Hội trường Offline</strong> phía trên.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+{% include "_medical_viewer_modal.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/medical_viewer.js') }}"></script>
+<script>
+    let allProvinces = [];
+    let allWards = [];
+    let isSubmitting = false;
+    const fileStorage = new DataTransfer();
+
+    $(document).ready(function() {
+        $.getJSON('/api/get_provinces', function(data) { allProvinces = data; });
+        setupAutocomplete('#province', '#provinceList', () => allProvinces, (val) => loadWards(val));
+        $('#province').on('input', function() {
+            const v = $(this).val();
+            if (!allProvinces.includes(v)) { $("#ward").val('').prop('disabled', true); allWards = []; }
+            else { loadWards(v); }
+        });
+        setupAutocomplete('#ward', '#wardList', () => allWards, null);
+        $(document).on('click', function(e) {
+            if (!$(e.target).closest('.autocomplete-wrapper').length) $('.custom-dropdown-list').hide();
+            if (!$(e.target).closest('#pName, #nameSuggestions').length) $('#nameSuggestions').hide();
+        });
+    });
+
+    function removeAccents(str) {
+        return (str || '').normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+    }
+
+    function setupAutocomplete(inputId, listId, dataGetter, onSelect) {
+        const $input = $(inputId), $list = $(listId);
+        $input.on('input click focus', function() {
+            const q = removeAccents($(this).val().toLowerCase());
+            const data = dataGetter() || [];
+            const matches = data.filter(item => removeAccents(item.toLowerCase()).includes(q)).slice(0, 60);
+            $list.empty();
+            if (!matches.length) { $list.hide(); return; }
+            matches.forEach(item => {
+                $('<div>').addClass('dropdown-item').text(item).on('click', function() {
+                    $input.val(item); $list.hide();
+                    if (onSelect) onSelect(item);
+                }).appendTo($list);
+            });
+            $list.show();
+        });
+    }
+
+    function loadWards(provinceName, cb) {
+        const $w = $("#ward");
+        $w.val('').prop('disabled', true);
+        allWards = [];
+        if (provinceName) {
+            $.getJSON('/api/get_wards/' + encodeURIComponent(provinceName), function(data) {
+                if (data && data.length) { allWards = data; $w.prop('disabled', false); if (cb) cb(); }
+            });
+        }
+    }
+
+    function searchById() {
+        const id = $('#pId').val().trim();
+        if (!id) return;
+        $.getJSON('/api/get_patient_by_id/' + encodeURIComponent(id), function(data) {
+            if (data.found) fillFormData(data);
+            else alert("Không tìm thấy hồ sơ với mã này!");
+        });
+    }
+
+    function fillFormData(data) {
+        $('#pName').val(data.name || '');
+        $('#pGender').val(data.gender || 'Nam');
+        if (data.dob) {
+            const parts = data.dob.split('/');
+            if (parts.length === 3) { $('#dob_d').val(parts[0]); $('#dob_m').val(parts[1]); $('#dob_y').val(parts[2]); }
+        }
+        if (data.address) {
+            const parts = data.address.split(', ');
+            if (parts.length >= 3) {
+                const tinh = parts[parts.length - 1];
+                const phuong = parts[parts.length - 2];
+                const sonha = parts.slice(0, parts.length - 2).join(', ');
+                $('#province').val(tinh);
+                loadWards(tinh, () => $('#ward').val(phuong));
+                $('#house_address').val(sonha);
+            } else {
+                $('#house_address').val(data.address);
+            }
+        }
+    }
+
+    let debounceTimer;
+    function suggestNames() {
+        clearTimeout(debounceTimer);
+        const query = $('#pName').val().trim();
+        const $box = $('#nameSuggestions');
+        if (query.length < 2) { $box.hide(); return; }
+        debounceTimer = setTimeout(() => {
+            $.getJSON('/api/search_patients?q=' + encodeURIComponent(query), function(results) {
+                $box.empty();
+                if (!results.length) { $box.hide(); return; }
+                results.forEach(p => {
+                    const $item = $('<div>').addClass('suggestion-item');
+                    $('<strong>').text(p.name).appendTo($item);
+                    $('<span>').addClass('small text-muted ms-2').text(p.dob + ' • ' + p.id).appendTo($item);
+                    $('<div>').addClass('small text-muted text-truncate').text(p.address || '').appendTo($item);
+                    $item.on('click', () => { $('#pId').val(p.id); fillFormData(p); $box.hide(); });
+                    $box.append($item);
+                });
+                $box.show();
+            });
+        }, 250);
+    }
+
+    function handleFileSelect(input) {
+        const newFiles = input.files;
+        if (fileStorage.files.length + newFiles.length > 5) {
+            alert("Tối đa 5 ảnh mỗi lượt khám!"); input.files = fileStorage.files; return;
+        }
+        for (let i = 0; i < newFiles.length; i++) fileStorage.items.add(newFiles[i]);
+        input.files = fileStorage.files;
+        const $list = $('#fileList').empty();
+        for (let i = 0; i < fileStorage.files.length; i++) {
+            const $row = $('<div>').addClass('file-item');
+            $('<i class="fas fa-file-medical me-2"></i>').appendTo($row);
+            $('<span>').text(fileStorage.files[i].name).appendTo($row);
+            $list.append($row);
+        }
+    }
+
+    function pollJobStatus(jobId) {
+        $('#asyncProgressCard').removeClass('d-none');
+        const timer = setInterval(async () => {
+            try {
+                const resp = await fetch('/api/job_status/' + jobId);
+                const j = await resp.json();
+                $('#asyncProgressBar').css('width', (j.progress || 5) + '%');
+                $('#asyncProgressPct').text((j.progress || 0) + '%');
+                $('#asyncProgressText').text(j.message || 'Đang xử lý...');
+                if (j.status === 'done') {
+                    clearInterval(timer);
+                    window.location.href = j.redirect_url || '/dashboard';
+                } else if (j.status === 'error') {
+                    clearInterval(timer);
+                    alert('Lỗi xử lý AI: ' + (j.error || j.message));
+                    $('#asyncProgressCard').addClass('d-none');
+                    isSubmitting = false;
+                    $('#btnSubmitAnalyze').prop('disabled', false).html('<i class="fas fa-microscope me-2"></i> Lưu hồ sơ & Phân tích AI (GPU)');
+                }
+            } catch (e) {
+                clearInterval(timer);
+            }
+        }, 500);
+    }
+
+    async function validateAndSubmitAsync() {
+        if (isSubmitting) return;
+        const house = $('#house_address').val().trim();
+        const ward = $('#ward').val().trim();
+        const province = $('#province').val().trim();
+        const finalAddr = (house && ward && province) ? `${house}, ${ward}, ${province}` : house;
+        $('#pAddress').val(finalAddr);
+
+        const errors = [];
+        if (!$('#pName').val().trim()) errors.push("Họ và tên");
+        if (!$('#dob_d').val() || !$('#dob_m').val() || !$('#dob_y').val()) errors.push("Ngày sinh đầy đủ");
+        if (!finalAddr) errors.push("Địa chỉ");
+        if (document.getElementById('fileInput').files.length === 0) errors.push("File X-Quang");
+        if (errors.length) { alert("Vui lòng nhập đầy đủ:\n- " + errors.join("\n- ")); return; }
+
+        isSubmitting = true;
+        $('#btnSubmitAnalyze').prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-2"></i> Đang gửi lên GPU...');
+        const fd = new FormData(document.getElementById('uploadForm'));
+        fd.set('mode_select', $('#modeSelect').val());
+
+        try {
+            const resp = await fetch('/api/analyze_async', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': window.getCsrfToken() },
+                body: fd
+            });
+            const j = await resp.json();
+            if (j.success && j.job_id) {
+                pollJobStatus(j.job_id);
+            } else {
+                alert(j.message || "Lỗi gửi yêu cầu!");
+                isSubmitting = false;
+                $('#btnSubmitAnalyze').prop('disabled', false).html('<i class="fas fa-microscope me-2"></i> Lưu hồ sơ & Phân tích AI (GPU)');
+            }
+        } catch (err) {
+            alert("Lỗi kết nối: " + err);
+            isSubmitting = false;
+            $('#btnSubmitAnalyze').prop('disabled', false).html('<i class="fas fa-microscope me-2"></i> Lưu hồ sơ & Phân tích AI (GPU)');
+        }
+    }
+
+    async function runDemoCase(caseId, title) {
+        if (isSubmitting) return;
+        isSubmitting = true;
+        $('#asyncProgressCard').removeClass('d-none');
+        $('#asyncProgressText').text('Đang khởi chạy ca Demo: ' + title + '...');
+        $('#asyncProgressBar').css('width', '8%');
+        $('#asyncProgressPct').text('8%');
+        try {
+            const resp = await fetch('/api/demo/run/' + encodeURIComponent(caseId), {
+                method: 'POST',
+                headers: { 'X-CSRFToken': window.getCsrfToken() }
+            });
+            const j = await resp.json();
+            if (j.success && j.job_id) {
+                pollJobStatus(j.job_id);
+            } else {
+                alert(j.message || 'Không chạy được ca Demo');
+                isSubmitting = false;
+                $('#asyncProgressCard').addClass('d-none');
+            }
+        } catch (err) {
+            alert('Lỗi kết nối: ' + err);
+            isSubmitting = false;
+            $('#asyncProgressCard').addClass('d-none');
+        }
+    }
+
+    function saveOldValue(el) { el.oldValue = el.value; }
+    function blockInvalid(el, type) {
+        if (/[^0-9]/.test(el.value)) { el.value = el.oldValue || ''; return; }
+        const val = parseInt(el.value) || 0;
+        if (type === 'd' && val > 31) { el.value = el.oldValue || ''; return; }
+        if (type === 'm' && val > 12) { el.value = el.oldValue || ''; return; }
+        const d = parseInt($('#dob_d').val()) || 0, m = parseInt($('#dob_m').val()) || 0, y = parseInt($('#dob_y').val()) || 0;
+        if (d > 0 && m > 0) {
+            const maxDays = new Date(y > 0 ? y : 2024, m, 0).getDate();
+            if (d > maxDays) { el.value = el.oldValue || ''; return; }
+        }
+        if (y > 1000) {
+            const today = new Date(); today.setHours(0,0,0,0);
+            if (new Date(y, m > 0 ? m - 1 : 0, d > 0 ? d : 1) > today) { el.value = el.oldValue || ''; return; }
+        }
+        el.oldValue = el.value;
+    }
+</script>
+{% endblock %}

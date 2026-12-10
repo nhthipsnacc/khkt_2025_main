@@ -1,0 +1,54 @@
+{
+  "gpu_name": "NVIDIA RTX A1000 Laptop GPU",
+  "vram_total_mb": 4095.6,
+  "imgsz": 1024,
+  "benchmarks": {
+    "cpu_deep_fp32": {
+      "label": "CPU (FP32) — Ensemble 3 mô hình",
+      "mean_latency_ms": 4992.7,
+      "fps": 0.2,
+      "peak_vram_mb": 0.0,
+      "within_4gb_budget": true
+    },
+    "gpu_deep_fp32": {
+      "label": "NVIDIA RTX A1000 Laptop GPU (FP32) — Ensemble 3 mô hình",
+      "mean_latency_ms": 360.2,
+      "fps": 2.78,
+      "peak_vram_mb": 541.9,
+      "within_4gb_budget": true
+    },
+    "gpu_deep_fp16": {
+      "label": "NVIDIA RTX A1000 Laptop GPU (FP16 Swap) — Ensemble 3 mô hình",
+      "mean_latency_ms": 263.2,
+      "fps": 3.8,
+      "peak_vram_mb": 300.8,
+      "within_4gb_budget": true
+    },
+    "gpu_fast_fp16": {
+      "label": "NVIDIA RTX A1000 Laptop GPU (FP16) — Chế độ Nhanh (YOLOv8m)",
+      "mean_latency_ms": 130.9,
+      "fps": 7.64,
+      "peak_vram_mb": 260.8,
+      "within_4gb_budget": true
+    },
+    "gpu_xai_ondemand": {
+      "label": "On-Demand Dual-Architecture EigenCAM (3 mô hình)",
+      "mean_latency_ms": 1226.3,
+      "peak_vram_mb": 365.5,
+      "within_4gb_budget": true
+    },
+    "gpu_gradcam_ondemand": {
+      "label": "On-Demand Detection Grad-CAM / HiResCAM (Gradient thật)",
+      "mean_latency_ms": 2973.6,
+      "peak_vram_mb": 1446.9,
+      "within_4gb_budget": true
+    },
+    "gpu_anatomy_ctr": {
+      "label": "Lung & Heart Segmentation (PSPNet 512) + CTR",
+      "mean_latency_ms": 447.8,
+      "peak_vram_mb": 703.9,
+      "sample_ctr": 0.46,
+      "within_4gb_budget": true
+    }
+  }
+}

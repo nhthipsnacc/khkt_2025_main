@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Hồ sơ bệnh nhân - {{ patient.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+                <li class="breadcrumb-item"><a href="{{ url_for('patients_list') }}" class="text-decoration-none">Danh sách bệnh nhân</a></li>
+                <li class="breadcrumb-item active">Chi tiết hồ sơ</li>
+            </ol>
+        </nav>
+        <h3 class="fw-bold mb-0">Hồ sơ bệnh án: {{ patient.name }}</h3>
+    </div>
+    <a href="{{ url_for('patients_list') }}" class="btn btn-light border rounded-pill fw-bold">
+        <i class="fas fa-arrow-left me-2"></i>Quay lại
+    </a>
+</div>
+
+<div class="row g-4">
+    <!-- Cột thông tin hành chính -->
+    <div class="col-lg-4">
+        <div class="soft-card mb-4">
+            <h5 class="fw-bold border-bottom pb-2 mb-3"><i class="fas fa-user-circle text-primary me-2"></i>Thông tin hành chính</h5>
+            <div class="small text-muted fw-bold text-uppercase">Mã Bệnh Nhân</div>
+            <div class="bg-light p-2 rounded font-monospace fw-bold border mb-3 d-inline-block">{{ patient.unique_id }}</div>
+            <div class="row mb-2">
+                <div class="col-6">
+                    <div class="small text-muted fw-bold text-uppercase">Tuổi</div>
+                    <div class="fw-bold fs-6">{{ patient.age }}</div>
+                </div>
+                <div class="col-6">
+                    <div class="small text-muted fw-bold text-uppercase">Giới tính</div>
+                    <div class="fw-bold fs-6">{{ patient.gender }}</div>
+                </div>
+            </div>
+            <div class="small text-muted fw-bold text-uppercase mt-2">Ngày sinh</div>
+            <div class="fw-bold mb-2">{{ patient.dob or '---' }}</div>
+            <div class="small text-muted fw-bold text-uppercase">Địa chỉ</div>
+            <div class="fw-bold mb-2">{{ patient.address or 'Chưa cập nhật' }}</div>
+            <div class="small text-muted fw-bold text-uppercase">Số lượt khám</div>
+            <div class="fw-bold">{{ visits|length }} lượt</div>
+        </div>
+
+        <!-- Bảng So sánh diễn tiến theo thời gian (Longitudinal Tracking) -->
+        {% if longitudinal %}
+        <div class="soft-card border-primary">
+            <h6 class="fw-bold text-primary border-bottom pb-2 mb-2">
+                <i class="fas fa-exchange-alt me-2"></i>Diễn tiến theo thời gian (Longitudinal)
+            </h6>
+            <div class="small text-muted mb-2">
+                So sánh <b>{{ longitudinal.prev_date }}</b> → <b>{{ longitudinal.curr_date }}</b>
+            </div>
+
+            {% if longitudinal.ctr_delta %}
+            <div class="alert alert-light border py-2 px-3 small mb-2">
+                <strong>Biến động CTR:</strong> {{ longitudinal.ctr_delta.prev }} → {{ longitudinal.ctr_delta.curr }}
+                <span class="badge bg-{{ 'danger' if longitudinal.ctr_delta.diff > 0.02 else ('success' if longitudinal.ctr_delta.diff < -0.02 else 'secondary') }} ms-1">
+                    {{ '+' if longitudinal.ctr_delta.diff > 0 else '' }}{{ longitudinal.ctr_delta.diff }}
+                </span>
+            </div>
+            {% endif %}
+
+            {% if longitudinal.changes %}
+                {% for ch in longitudinal.changes %}
+                <div class="border rounded-3 p-2 mb-2 bg-light small">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <strong>{{ ch.class_name_vi }}</strong>
+                        <span class="badge bg-{{ ch.badge }}">{{ ch.status }}</span>
+                    </div>
+                    <div class="text-muted" style="font-size:0.76rem;">
+                        {{ ch.region }}
+                        {% if ch.pct_change is not none %} • Diện tích: {{ '+' if ch.pct_change > 0 else '' }}{{ ch.pct_change }}%{% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="small text-success">Không ghi nhận tổn thương ở cả 2 lần khám.</div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Cột lịch sử lượt khám -->
+    <div class="col-lg-8">
+        <h5 class="fw-bold mb-3"><i class="fas fa-history me-2"></i>Lịch sử khám & Hình ảnh chẩn đoán</h5>
+        {% if visits %}
+            {% for visit in visits %}
+            {% set tmeta = triage_labels.get(visit.triage_level or 0, triage_labels[0]) %}
+            <div class="card border-0 shadow-sm rounded-4 mb-3">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center py-3 rounded-top-4 gap-2">
+                    <div>
+                        <span class="badge bg-primary me-2">Lần khám #{{ loop.revindex }}</span>
+                        <span class="fw-bold text-dark">{{ visit.visit_date.strftime('%H:%M - %d/%m/%Y') }}</span>
+                        <span class="badge bg-{{ tmeta.badge }} ms-2">{{ tmeta.label }}</span>
+                    </div>
+                    <a href="{{ url_for('print_visit', visit_id=visit.id) }}" target="_blank" class="btn btn-sm btn-outline-dark rounded-pill fw-bold">
+                        <i class="fas fa-print me-1"></i>In phiếu A4
+                    </a>
+                </div>
+                <div class="card-body">
+                    <p class="small mb-2"><strong>Triệu chứng:</strong> {{ visit.symptoms or 'Không ghi nhận' }}</p>
+                    {% if visit.clinical_summary %}
+                        <p class="small text-muted mb-3"><i class="fas fa-info-circle me-1"></i>{{ visit.clinical_summary }}</p>
+                    {% endif %}
+                    <div class="row g-3">
+                        {% for res in visit.results %}
+                        <div class="col-md-6">
+                            <div class="border rounded-3 p-2 h-100 bg-light">
+                                <img src="{{ media_url(res.result_path) }}" class="rounded mb-2 w-100" style="height: 170px; object-fit: contain; background:#0b0f19; cursor:pointer;" onclick="openMedicalViewer({{ res.id }})">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="small fw-bold {{ 'text-danger' if res.max_severity >= 3 else ('text-warning' if res.max_severity == 2 else ('text-primary' if res.max_severity == 1 else 'text-success')) }}">
+                                        {{ res.ai_result }}
+                                    </span>
+                                    <span class="badge bg-{{ 'danger' if res.uncertainty_level == 'High' else 'secondary' }}">{{ res.uncertainty_level }}</span>
+                                </div>
+                                {% if res.ctr_ratio %}
+                                    <div class="small text-muted mb-1"><i class="fas fa-heartbeat me-1"></i>CTR: <b>{{ res.ctr_ratio }}</b></div>
+                                {% endif %}
+                                <button type="button" class="btn btn-sm btn-primary w-100 rounded-pill fw-bold mt-1" onclick="openMedicalViewer({{ res.id }})">
+                                    <i class="fas fa-x-ray me-1"></i>Mở Medical Viewer & XAI
+                                </button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="soft-card text-center text-muted py-5">Chưa có lịch sử khám.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+{% include "_medical_viewer_modal.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/medical_viewer.js') }}"></script>
+{% endblock %}
